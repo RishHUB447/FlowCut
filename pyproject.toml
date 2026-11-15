@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flowcut"
+version = "1.0.0"
+description = "Long video in, YouTube Short out: audio events + face reactions + transcript, directed by an LLM"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "librosa>=0.10",
+    "soundfile>=0.12",
+    "matplotlib>=3.8",
+    "torch>=2.2",
+    "transformers>=4.40",
+    "onnxruntime>=1.17",
+    "faster-whisper>=1.0",
+    "opencv-python>=4.9",
+    "ffmpeg-python>=0.2",
+    "pysubs2>=1.6",
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "python-multipart>=0.0.9"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.scripts]
+flowcut = "flowcut.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+flowcut = ["web/*.html", "web/*.js", "web/*.css", "web/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

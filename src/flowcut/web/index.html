@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowCut — long video in, Short out</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="1" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M9 9.5v5l4.5-2.5z" fill="currentColor"/>
+        <rect x="17.5" y="7" width="5.5" height="10" rx="2" fill="currentColor" opacity=".55"/>
+      </svg>
+      <div>
+        <h1>FlowCut</h1>
+        <p>Long video in. Short out.</p>
+      </div>
+    </div>
+    <div class="badges" id="badges"></div>
+  </header>
+
+  <main>
+    <section class="col left">
+      <div class="card">
+        <h2>New cut</h2>
+        <form id="job-form">
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose a video">
+            <input type="file" id="file" accept="video/*" hidden>
+            <div class="dz-icon">↑</div>
+            <strong id="dz-title">Drop a video</strong>
+            <span class="muted" id="dz-sub">mp4 · mov · mkv · webm · up to 2 GB</span>
+          </div>
+
+          <div class="divider"><span>or point at a file</span></div>
+          <input class="text" id="source" placeholder="C:\Videos\podcast.mp4" spellcheck="false">
+
+          <div class="opts">
+            <label class="field">
+              <span>Length <b id="target-out">45s</b></span>
+              <input type="range" id="target" min="20" max="90" step="5" value="45">
+            </label>
+            <label class="field">
+              <span>Frame</span>
+              <select id="format">
+                <option value="horizontal">16:9 landscape</option>
+                <option value="vertical">9:16 blurred fill</option>
+                <option value="crop">9:16 crop to fill</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Director</span>
+              <select id="provider"></select>
+            </label>
+          </div>
+
+          <label class="check">
+            <input type="checkbox" id="reroll">
+            <span>New cut list only <em class="muted">(reuse the analysis, re-ask the director)</em></span>
+          </label>
+
+          <button class="primary" id="submit" type="submit">Cut the short</button>
+          <p class="hint" id="hint"></p>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Recent <span class="muted" id="count"></span></h2>
+        <ul class="jobs" id="jobs"></ul>
+      </div>
+    </section>
+
+    <section class="col right">
+      <div class="card stage">
+        <div class="empty" id="empty">
+          <p class="big">Nothing cut yet.</p>
+          <p class="muted">transcript → audio events → face reactions → fusion → director → render</p>
+        </div>
+
+        <div id="run" hidden>
+          <div class="run-head">
+            <h2 id="run-name">—</h2>
+            <div class="actions">
+              <span class="pill" id="run-status">queued</span>
+              <button class="ghost" id="cancel" type="button">Cancel</button>
+            </div>
+          </div>
+          <div class="bar"><i id="bar"></i></div>
+          <p class="muted" id="stage-label">waiting…</p>
+          <ol class="steps" id="steps"></ol>
+          <details class="logs">
+            <summary>Pipeline log</summary>
+            <pre id="log"></pre>
+          </details>
+        </div>
+
+        <div id="result" hidden>
+          <div class="run-head">
+            <h2 id="res-title">—</h2>
+            <div class="actions">
+              <a class="ghost" id="download" download>Download</a>
+              <button class="ghost" id="again" type="button">Same settings</button>
+              <button class="ghost" id="delete" type="button">Delete</button>
+            </div>
+          </div>
+          <div class="player"><video id="video" controls playsinline preload="metadata"></video></div>
+          <div class="meta" id="res-meta"></div>
+          <ol class="cuts" id="res-cuts"></ol>
+          <details class="logs">
+            <summary>Director log</summary>
+            <pre id="res-log"></pre>
+          </details>
+        </div>
+
+        <div id="stopped" hidden>
+          <div class="run-head">
+            <h2 id="stop-name">—</h2>
+            <span class="pill">cancelled</span>
+          </div>
+          <p class="muted">Stopped on request. The analysis it finished is cached, so the next run on this video is quick.</p>
+        </div>
+
+        <div id="failed" hidden>
+          <div class="run-head">
+            <h2>Run failed</h2>
+            <span class="pill bad">error</span>
+          </div>
+          <pre class="error" id="error"></pre>
+          <details class="logs" open>
+            <summary>Log</summary>
+            <pre id="fail-log"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

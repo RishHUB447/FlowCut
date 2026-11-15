@@ -1,0 +1,20 @@
+# local artifacts
+.venv/
+work/
+data/
+models/
+tools/
+.env
+
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# legacy scaffolding
+legacy/**/.venv/
+legacy/audio_module_test_starter/outputs/
+legacy/Editing/captions*.srt
