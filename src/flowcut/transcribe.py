@@ -49,9 +49,13 @@ def build_sentences(words: list[dict], *, max_sentence: float = 14.0,
             text = " ".join(_clean(x["word"]) for x in current)
             text = re.sub(r"\s+([,.!?;:])", r"\1", text).strip()
             if text:
+                # a short pre-roll is nice, but it may not land inside the tail of the
+                # previous word: whisper reports "and 70.58-71.42" and "you 71.42",
+                # so a flat -0.05 would open the cut half way through "and"
+                prev_word_end = words[start_idx - 1]["end"] if start_idx > 0 else 0.0
                 sentences.append(
                     {
-                        "start": max(0.0, current[0]["start"] - 0.05),
+                        "start": round(max(0.0, max(prev_word_end, current[0]["start"] - 0.05)), 3),
                         "end": current[-1]["end"],
                         "text": text,
                         "first_word": start_idx,
@@ -76,8 +80,10 @@ def build_sentences(words: list[dict], *, max_sentence: float = 14.0,
     for i in range(1, len(sentences)):
         prev, cur = sentences[i - 1], sentences[i]
         if cur["start"] < prev["end"] + 0.02:
-            prev["end"] = round(
-                max(prev["start"] + 0.10, min(raw_ends[i - 1], cur["start"] - 0.02)), 3)
+            # never pull the end back inside the sentence's own last word: that word
+            # is what the viewer hears getting chopped. Word times may overlap, so
+            # the two sentences can share a few milliseconds of real audio.
+            prev["end"] = round(max(prev["start"] + 0.10, raw_ends[i - 1]), 3)
         if cur["end"] <= cur["start"]:
             cur["end"] = round(cur["start"] + 0.3, 3)
     return sentences
@@ -174,7 +180,7 @@ def transcribe(wav: str | Path, out_json: str | Path, settings) -> dict:
     # "sentences": 2 - the soft-start flag changed the persisted schema, so older
     # transcripts must not be reused (audio/face caches are unaffected)
     signature = {"stage": "transcript", "model": settings.whisper_model,
-                 "max_seconds": settings.max_seconds, "sentences": 3}
+                 "max_seconds": settings.max_seconds, "sentences": 4}
     if cache.fresh(out_json, **signature) and not settings.should_rerun("transcript"):
         return json.loads(out_json.read_text(encoding="utf-8"))
 

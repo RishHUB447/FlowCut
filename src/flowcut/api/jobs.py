@@ -195,15 +195,27 @@ class JobManager:
         try:
             for row in json.loads(self.index.read_text(encoding="utf-8")):
                 status = row.get("status", "error")
+                error = row.get("error")
+                finished = row.get("finished")
                 if status not in TERMINAL:
-                    status = "error"  # a restart killed it
+                    # the server stopped while this job was queued or running:
+                    # say so instead of showing an "error" with no explanation
+                    error = (f"interrupted: the server stopped while this job was "
+                             f"{row.get('status')} - run it again")
+                    status = "error"
+                    finished = finished or time.time()
+                elif status == "error" and not error:
+                    # a real failure always records its exception, so a failed row with
+                    # no message is one a restart killed before the fix above existed
+                    error = "interrupted: the server stopped before this job finished - run it again"
+                    finished = finished or time.time()
                 job = Job(
                     id=row["id"], name=row.get("source_name", "video"),
                     source=row.get("source", ""), options=row.get("options", {}),
                     output=row.get("output"), thumb=row.get("thumb"),
                     status=status, stage=row.get("stage", "done"),
                     pct=row.get("pct", 0), created=row.get("created", time.time()),
-                    finished=row.get("finished"), error=row.get("error"),
+                    finished=finished, error=error,
                     cuts=row.get("cuts", []), summary=row.get("summary"),
                 )
                 self._jobs[job.id] = job

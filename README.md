@@ -64,6 +64,32 @@ legacy/                 the original standalone modules, kept for reference
 
 ## Quickstart
 
+### Windows: double-click `run.bat`
+
+`run.bat` in the project folder activates the venv, starts the server and opens
+http://127.0.0.1:8000 in your browser. Leave the window open; **Ctrl+C** stops the app.
+If it is already running it just opens the page. If the venv or the package is missing it
+says exactly what to install and waits, instead of flashing an error and closing.
+
+Then drop a video on the page (or paste an absolute path), pick `9:16 blurred fill`, and
+hit **Cut the short**.
+
+### From a terminal
+
+```bat
+.venv\Scripts\activate
+flowcut serve                     # http://127.0.0.1:8000
+```
+
+### Without the browser
+
+```bat
+flowcut run "C:\Videos\podcast.mp4" --vertical --target 45
+flowcut verify "C:\Videos\podcast.mp4"     # audit the cuts it made
+```
+
+### First time only (fresh clone)
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
@@ -74,13 +100,6 @@ copy .env.example .env            # optional: add GEMINI_API_KEY / GROQ_API_KEY
 ffmpeg is picked up from `tools/ffmpeg/bin`, then `PATH`, then `FFMPEG_BIN`.
 Models download themselves on first run (whisper ≈ 1.5 GB, AST + emotion ≈ 700 MB,
 face nets ≈ 20 MB).
-
-Already installed in this checkout? Two commands and you are in the app:
-
-```bash
-.venv\Scripts\activate
-flowcut serve                     # then open http://127.0.0.1:8000
-```
 
 ## Demo UI
 
@@ -217,6 +236,10 @@ pytest -q tests/test_api.py  # API contract only
   speech at roughly 3x the CPU time.
 - Cuts are snapped to whole sentences, so a single long sentence can exceed the 12 s
   target — deliberate: never cut a thought in half.
+- If the director returns fewer beats than the request needs, the timeline tops up with
+  whole unused sentences next to the chosen story (each labelled *extra beat*), so a 45 s
+  request does not come back as a 30 s short. If the footage has nothing left, it stays
+  short rather than repeating itself.
 - A cut may not *open* mid-thought: if the chosen sentence starts on a conjunction or a
   bare pronoun, or only exists because the speaker paused (`soft_start`), the start walks
   back up to three sentences to the setup. That can make a cut longer than the beat the

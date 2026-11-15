@@ -20,7 +20,7 @@ def settings(**kw):
 def test_sentence_ids_become_exact_timestamps():
     ss = sentences()
     cuts = resolve([{"start_sentence": 2, "end_sentence": 3, "role": "hook",
-                     "mood": "hype", "why": "x"}], ss, settings())
+                     "mood": "hype", "why": "x"}], ss, settings(target_seconds=10))
     assert len(cuts) == 1
     assert cuts[0]["start"] == span_of(ss, 2, 3)[0]
     assert cuts[0]["end"] == span_of(ss, 2, 3)[1]
@@ -66,6 +66,20 @@ def test_budget_never_starves_a_cut_below_a_frame():
     assert cuts
     assert all(c["duration"] >= 1.0 for c in cuts)
     assert all(c["end"] > c["start"] for c in cuts)
+
+
+def test_a_short_director_list_is_topped_up_to_the_request():
+    # one 4.5 s beat for a 20 s request: the rest of the material fills the gap
+    ss = sentences(12)
+    cuts = resolve([{"start_sentence": 2, "end_sentence": 2, "role": "hook"}],
+                   ss, settings(target_seconds=20, max_cuts=8))
+    total = sum(c["duration"] for c in cuts)
+    assert len(cuts) > 1
+    assert 20 * 0.8 <= total <= 20 * 1.2
+    chrono = sorted(cuts, key=lambda c: c["start"])
+    for a, b in zip(chrono, chrono[1:]):
+        assert a["end"] <= b["start"] + 0.001
+    assert cuts[0]["role"] == "hook"
 
 
 def test_empty_raw_list_is_safe():

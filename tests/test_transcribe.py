@@ -13,13 +13,27 @@ def test_punctuation_and_pauses_split_sentences():
     assert all("id" not in s for s in sentences)  # ids are assigned by the caller
 
 
-def test_a_tight_pair_never_moves_the_next_sentence_start():
-    # whisper can report the next word starting before the last one ends; padding the
-    # previous sentence used to push this start later, clipping the word on the cut
-    words = [word("Stop.", 0.0, 2.0), word("Listen", 1.98, 2.4), word("now.", 2.4, 2.7)]
-    sentences = build_sentences(words)
-    assert sentences[1]["start"] == 1.93
-    assert sentences[0]["end"] <= sentences[1]["start"]
+def test_a_sentence_start_never_lands_inside_a_spoken_word():
+    # whisper word times overlap around a forced split: "and" runs to 1.5 while the
+    # next word starts at 1.45. A flat -0.05 pre-roll opened the cut inside "and",
+    # which is exactly the chopped syllable a viewer hears.
+    words = [word("a", 0.0, 0.4), word("b", 0.4, 0.8), word("c", 0.8, 1.2),
+             word("and", 1.2, 1.5), word("d", 1.45, 1.9), word("e.", 1.9, 2.3)]
+    sentences = build_sentences(words, max_sentence=1.4)
+    assert len(sentences) >= 2
+    assert sentences[1]["start"] >= 1.5          # never inside "and"
+    assert sentences[0]["end"] <= sentences[1]["start"] + 0.001
+
+
+def test_no_sentence_edge_sits_inside_a_word():
+    words = [word("emotional", 70.04, 70.58), word("and", 70.58, 71.42),
+             word("you", 71.42, 71.66), word("know.", 71.66, 72.0),
+             word("Then", 72.0, 72.3), word("go.", 72.3, 72.6)]
+    sentences = build_sentences(words, max_sentence=1.3)
+    for s in sentences:
+        for w in words:
+            assert not (w["start"] + 0.01 < s["start"] < w["end"] - 0.01), (s, w)
+            assert not (w["start"] + 0.01 < s["end"] < w["end"] - 0.01), (s, w)
 
 
 def test_sentences_never_overlap():

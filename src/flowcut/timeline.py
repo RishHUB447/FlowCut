@@ -293,5 +293,48 @@ def _enforce_budget(cuts: list[dict], settings, sentences: list[dict]) -> list[d
         cand["start"], cand["end"] = span_of(sentences, cand["start_id"], cand["end_id"])
         cand["duration"] = cand["end"] - cand["start"]
 
+    # 4. a director list can also come in *under* the request. Extending the chosen
+    #    cuts is not always possible (they may already be at max length or sit next
+    #    to a neighbour), so pull in whole unused sentences instead of shipping a
+    #    short that is 30 s when 45 s was asked for.
+    guard = 0
+    while total() < target * 0.8 and len(kept) < settings.max_cuts and guard < 6:
+        guard += 1
+        used = {i for c in kept for i in range(c["start_id"], c["end_id"] + 1)}
+        best = None
+        for sid in range(len(sentences)):
+            if sid in used:
+                continue
+            start_t = float(sentences[sid]["start"])
+            if any(o["start"] - 0.02 < start_t < o["end"] + 0.02 for o in kept):
+                continue
+            end = sid
+            while end + 1 < len(sentences) and (end + 1) not in used:
+                nxt_end = float(sentences[end + 1]["end"])
+                if nxt_end - start_t > settings.max_cut:
+                    break
+                if any(o["start"] < nxt_end - 0.02 and o["end"] > start_t + 0.02 for o in kept):
+                    break
+                end += 1
+            dur = round(float(sentences[end]["end"]) - start_t, 3)
+            if dur < settings.min_cut or dur > settings.max_cut:
+                continue
+            # a beat that carries on from a kept cut keeps the story moving; a run
+            # from the far end of the video is only a last resort
+            gap = min(max(c["start"] - (start_t + dur), start_t - c["end"], 0.0)
+                      for c in kept)
+            key = (round(abs(gap), 2) > 12.0, -dur)
+            if best is None or key < best["key"]:
+                nearest = min(kept, key=lambda c: abs(c["start"] - start_t))
+                best = {"start_id": sid, "end_id": end, "start": start_t,
+                        "end": float(sentences[end]["end"]), "duration": dur,
+                        "mood": nearest["mood"], "role": "build", "score": 0.0,
+                        "key": key,
+                        "why": "extra beat: the director's list was under the requested length"}
+        if best is None or total() + best["duration"] > target * 1.2:
+            break
+        best.pop("key", None)
+        kept.append(best)
+
     _fit_all(kept, sentences, settings)
     return kept

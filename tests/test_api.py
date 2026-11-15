@@ -162,6 +162,24 @@ def test_cancel_stops_a_running_job(tmp_path, monkeypatch):
         assert c.delete(f"/api/jobs/{job['id']}").status_code == 200
 
 
+def test_a_job_interrupted_by_a_restart_says_so(tmp_path):
+    # the index keeps a "running" row when the server dies mid-job; the next start
+    # must explain it instead of showing an error with no message
+    row = {"name": "podcast.mp4", "stage": "transcribing speech", "pct": 40,
+           "created": 1.0, "finished": None, "error": None, "options": {},
+           "cuts": [], "summary": None}
+    (tmp_path / "jobs.json").write_text(json.dumps([
+        dict(row, id="abc123", status="running"),
+        dict(row, id="def456", status="error"),   # a restart already marked it failed
+    ]), encoding="utf-8")
+    manager = JobManager(tmp_path, autostart=False)
+    for job_id in ("abc123", "def456"):
+        job = manager.get(job_id)
+        assert job.status == "error", job_id
+        assert "interrupted" in job.error, job_id
+        assert job.finished is not None, job_id
+
+
 def test_unknown_job_is_404(client):
     assert client.get("/api/jobs/doesnotexist").status_code == 404
     assert client.get("/api/jobs/doesnotexist/video").status_code == 404
