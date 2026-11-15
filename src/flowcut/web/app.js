@@ -125,6 +125,7 @@ function bind() {
   $("job-form").addEventListener("submit", submit);
   $("again").addEventListener("click", repeat);
   $("delete").addEventListener("click", removeJob);
+  $("stop-delete").addEventListener("click", removeJob);
   $("cancel").addEventListener("click", cancelJob);
 }
 

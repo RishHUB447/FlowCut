@@ -70,7 +70,7 @@ def starts_fragment(sentence: dict) -> bool:
     return first in FRAGMENT_STARTS
 
 
-def _expand_fragment_start(c: dict, sentences: list[dict], max_back: int = 2) -> None:
+def _expand_fragment_start(c: dict, sentences: list[dict], max_back: int = 3) -> None:
     """Pull the start back over a dangling opener ("and then he said...").
 
     A sentence that only exists because the speaker paused is also mid-thought, so

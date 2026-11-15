@@ -1,9 +1,13 @@
 import ffmpeg
+import glob
 import os
 import random
 
 # --- 1. Setup mock data for testing ---
-test_video = "raw_footage.mp4"
+# point TEST_VIDEO at your own clip (any mp4 in samples/ also works)
+test_video = os.environ.get("TEST_VIDEO") or next(iter(sorted(glob.glob("samples/*.mp4"))), "")
+if not test_video:
+    raise SystemExit("set TEST_VIDEO to a video file")
 music_dir = "music_folder"
 output_file = "final_highlight.mp4"
 

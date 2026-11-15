@@ -154,7 +154,7 @@ button, .ghost { font: inherit; cursor: pointer; }
 /* ---------- history ---------- */
 .jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .jobs button {
-  width: 100%; display: grid; grid-template-columns: 58px 1fr auto;
+  width: 100%; display: grid; grid-template-columns: 58px minmax(0, 1fr) auto;
   gap: 10px; align-items: center; text-align: left;
   background: var(--bg-soft); border: 1px solid var(--line);
   border-radius: 10px; padding: 8px; color: var(--text);
@@ -166,8 +166,12 @@ button, .ghost { font: inherit; cursor: pointer; }
   background: #0d0f16; display: block;
 }
 .thumb.empty { display: grid; place-items: center; color: #3a4056; font-size: 15px; }
-.job-title { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.job-sub { font-size: 11.5px; color: var(--muted); }
+.job-title {
+  font-size: 13px; font-weight: 550; min-width: 0; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.job-sub { font-size: 11.5px; color: var(--muted); min-width: 0; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .dot.done { background: var(--good); }
 .dot.running, .dot.queued { background: var(--accent); animation: pulse 1.4s infinite; }
@@ -180,8 +184,8 @@ button, .ghost { font: inherit; cursor: pointer; }
 .empty .big { font-size: 17px; font-weight: 600; }
 
 .run-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.run-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.run-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; flex: 0 0 auto; }
 
 .bar { height: 7px; border-radius: 999px; background: #1d2130; overflow: hidden; margin-bottom: 8px; }
 .bar i {

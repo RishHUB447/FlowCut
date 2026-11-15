@@ -9,7 +9,18 @@ from fastapi.testclient import TestClient
 import flowcut.api.jobs as jobs_mod
 from flowcut.api.jobs import JobManager
 
-SAMPLE = Path(__file__).resolve().parents[1] / "samples" / "raw_footage.mp4"
+
+
+def _sample() -> Path | None:
+    """Any real clip in samples/ (the repo ships different demo footage over time)."""
+    root = Path(__file__).resolve().parents[1] / "samples"
+    found = sorted(root.glob("*.mp4")) if root.is_dir() else []
+    return found[0] if found else None
+
+
+SAMPLE = _sample()
+needs_sample = pytest.mark.skipif(SAMPLE is None, reason="no sample video in samples/")
+
 
 
 @pytest.fixture()
@@ -115,7 +126,7 @@ def test_repeat_reruns_the_same_source_and_options(client):
     assert wait_for(client, copy["id"])["status"] == "done"
 
 
-@pytest.mark.skipif(not SAMPLE.exists(), reason="sample video not present")
+@needs_sample
 def test_delete_removes_a_finished_job(client):
     job = client.post("/api/jobs", data={"source": str(SAMPLE), "provider": "offline"}).json()
     wait_for(client, job["id"])
@@ -123,6 +134,7 @@ def test_delete_removes_a_finished_job(client):
     assert client.get(f"/api/jobs/{job['id']}").status_code == 404
 
 
+@needs_sample
 def test_cancel_stops_a_running_job(tmp_path, monkeypatch):
     import threading
     import flowcut.api.app as app_mod
@@ -146,6 +158,8 @@ def test_cancel_stops_a_running_job(tmp_path, monkeypatch):
         assert c.post(f"/api/jobs/{job['id']}/cancel").status_code == 202
         assert wait_for(c, job["id"])["status"] == "cancelled"
         assert c.post(f"/api/jobs/{job['id']}/cancel").status_code == 409
+        # a cancelled job must still be deletable, like any other finished job
+        assert c.delete(f"/api/jobs/{job['id']}").status_code == 200
 
 
 def test_unknown_job_is_404(client):

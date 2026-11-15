@@ -53,7 +53,7 @@ src/flowcut/            pipeline package
   pipeline.py           stage orchestration
   cli.py                run / eval / cuts / serve
 assets/music/           royalty-free beds in mood folders
-samples/                demo footage
+samples/                your footage (gitignored; the demo talk lives here locally)
 tests/                  unit + API tests
 data/                   uploads, rendered outputs, job index (gitignored)
 work/                   per-video analysis caches (gitignored)
@@ -75,6 +75,13 @@ ffmpeg is picked up from `tools/ffmpeg/bin`, then `PATH`, then `FFMPEG_BIN`.
 Models download themselves on first run (whisper ≈ 1.5 GB, AST + emotion ≈ 700 MB,
 face nets ≈ 20 MB).
 
+Already installed in this checkout? Two commands and you are in the app:
+
+```bash
+.venv\Scripts\activate
+flowcut serve                     # then open http://127.0.0.1:8000
+```
+
 ## Demo UI
 
 ```bash
@@ -82,12 +89,47 @@ flowcut serve                     # http://127.0.0.1:8000
 ```
 
 Drop a video or paste an absolute path, choose length, frame and director, then watch the
-pipeline run live: stage timeline, progress, logs, and when it finishes the rendered Short,
-a download button and the cut list with the director's reason for every clip.
+pipeline run live: stage timeline, live per-stage progress, logs, and a Cancel button that
+stops an hour-long podcast at its next progress tick. When it finishes you get the rendered
+Short, Download / Same settings / Delete, and the cut list with the director's reason for
+every clip.
 
 ![FlowCut composer](docs/ui-home.png)
 
-![Rendered Short and cut list](docs/ui-result.png)
+![Rendered Short](docs/ui-result.png)
+
+![Cut list with the director's reason for every clip](docs/ui-cuts.png)
+
+### What a real run looks like
+
+Input: a 10.9-minute TED talk (1920x1080, 29.94 fps, live audience), CPU only, 45 s
+vertical short.
+
+| stage | measured |
+|---|---|
+| transcript | 1,781 words → 135 sentences, 217 s |
+| audio events + speech emotion | 352 s (327 AST windows of 3 s) |
+| faces | 42 s, a face in 99.5 % of sampled frames, peak surprise 0.78 |
+| director | 17 s, `pollinations:openai-fast` (no key) |
+| render | 17 s → 1080x1920, music bed, burned-in captions |
+| total | 646 s wall, about one minute per minute of footage |
+| output | 4 cuts, 36.97 s, A/V drift 0.015 s, 0 cuts overlapping on the source |
+
+What the director picked, in its own words:
+
+| # | source | role | why |
+|---|---|---|---|
+| 1 | 0:23–0:34 | hook | “laugh, face shock, high excitement – grabs attention instantly” |
+| 2 | 2:47–2:51 | build | “claims control is key, high energy payoff” |
+| 3 | 4:17–4:29 | build | “five-word advice, punchy, keeps momentum” |
+| 4 | 10:28–10:36 | payoff | “final call to action, emotional closure” |
+
+`flowcut verify` on that render: **0** cuts starting or ending inside a spoken word, **0**
+starting or ending mid-sentence, **0** overlaps, 1080x1920 at 0.015 s drift, total inside
+the 45 s budget. It also reports the hook's rank: this one is cut #1 chronologically but
+3rd by raw excitement, because the director chose the speaker's spoken hook line (“the
+next 600 seconds…”) over the highest-excitement window — a defensible editor's call, and
+exactly the trade-off the audit exists to show you.
 
 Swagger UI lives at `/docs`; the raw spec at `/openapi.json`.
 
@@ -101,6 +143,7 @@ flowcut run video.mp4 --force-stage director        # new cut list, reuse analys
 flowcut run video.mp4 --provider offline            # no network at all
 flowcut eval video.mp4 --minutes 3                  # per-model report
 flowcut cuts video.mp4                              # last cut list + reasons
+flowcut verify video.mp4                            # audit cuts vs transcript timings
 ```
 
 `python -m flowcut …` works identically after install.
@@ -116,7 +159,9 @@ flowcut cuts video.mp4                              # last cut list + reasons
 | GET | `/api/jobs/{id}?logs=true` | status, stage, percent, cuts, log tail |
 | GET | `/api/jobs/{id}/video` | rendered mp4 |
 | GET | `/api/jobs/{id}/thumb` | thumbnail |
-| DELETE | `/api/jobs/{id}` | delete a finished job and its files |
+| POST | `/api/jobs/{id}/cancel` | stop a queued/running job at its next progress tick |
+| POST | `/api/jobs/{id}/repeat` | run it again with the same source and options (cache reused) |
+| DELETE | `/api/jobs/{id}` | delete a finished, failed or cancelled job and its files |
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/jobs ^
@@ -126,6 +171,14 @@ curl http://127.0.0.1:8000/api/jobs/<id>?logs=true
 
 Jobs run one at a time on a single worker thread (the pipeline is CPU-bound). Progress,
 stage names and log lines are streamed into the job record, which is what the UI polls.
+`run_report.json` in the work dir records per-stage seconds and whether each stage came
+from cache, so a re-run's cache reuse is measured rather than assumed.
+
+`flowcut verify <video>` is the acceptance check: for every cut it confirms the start and
+end land on sentence boundaries and never inside a spoken word, that cuts do not overlap
+on the source timeline, that the total matches the requested budget, that the render came
+out in the requested frame with < 0.15 s A/V drift, and that the hook is the strongest
+flagged moment. It exits non-zero on any violation, so it can gate a pipeline.
 
 ## Configuration
 
@@ -146,15 +199,28 @@ request per video) and finally a deterministic heuristic — the pipeline always
 ## Tests
 
 ```bash
-pytest                       # ~1 s, no models needed
+pytest                       # ~3 s, no models needed
 pytest -q tests/test_api.py  # API contract only
 ```
 
 ## Known limits
 
+- **Runtime is about the length of the video on CPU.** The AST pass is roughly 60 % of the
+  analysis (~1 s per 3 s window). A 10-minute talk takes ~11 minutes; an hour-long podcast
+  takes about an hour. `ast_hop` (default 2.0 s) trades resolution for speed.
+- **AudioSet's laughter class is weak on far-field audience audio.** On the TED talk real
+  audience laughter peaked at 0.18 — under the 0.2 “confident” bar — while close-mic
+  laughter scores 0.22. Loud reactions are therefore carried by the fused excitement
+  curve (loud + fast + faced), not by the laugh class alone.
 - Face signal is the weakest input; it is weighted low and can be disabled (`--no-faces`).
 - Transcript quality caps clip quality. `--whisper-model large-v3` helps on accented
   speech at roughly 3x the CPU time.
 - Cuts are snapped to whole sentences, so a single long sentence can exceed the 12 s
   target — deliberate: never cut a thought in half.
+- A cut may not *open* mid-thought: if the chosen sentence starts on a conjunction or a
+  bare pronoun, or only exists because the speaker paused (`soft_start`), the start walks
+  back up to three sentences to the setup. That can make a cut longer than the beat the
+  director picked — the alternative is a clip that starts mid-sentence.
+- Cancel is cooperative: it lands inside whisper, the audio model or the face sampler, but
+  a render already in ffmpeg is allowed to finish (it is a few seconds).
 - The server has no authentication and is meant for `127.0.0.1` demos only.

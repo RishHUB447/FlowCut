@@ -80,6 +80,39 @@ def cmd_eval(args) -> int:
     return 0
 
 
+def cmd_verify(args) -> int:
+    from .verify import audit_workdir
+
+    report = audit_workdir(args.video, work_root=args.work)
+    print(f"\n=== VERIFY {args.video} ===")
+    print(f"cuts          {report['cuts']}")
+    print(f"total         {report['total_duration']}s  (range {report['duration_range']})")
+    if "budget" in report:
+        b = report["budget"]
+        print(f"budget        {b['actual']}s of {b['target']}s "
+              f"allowed {b['allowed'][0]}-{b['allowed'][1]}s -> {'ok' if b['ok'] else 'FAIL'}")
+    print(f"overlaps      {len(report['overlaps'])}")
+    if "render" in report:
+        r = report["render"]
+        print(f"render        {r['resolution']}  drift {r['drift']}s  music={r['music']}")
+    if "hook" in report:
+        h = report["hook"]
+        print(f"hook          cut start {h['start']}s, chronological rank "
+              f"{(h.get('chronological_rank') or 0) + 1}, excitement rank "
+              f"{h.get('excitement_rank', '?')}")
+    for row in report["cuts_rows"]:
+        print(f"  #{row['index']} {row['start']:7.2f}-{row['end']:7.2f} "
+              f"{row['words']:3d} words  \"{row['text'][:48]}\"")
+    if report["ok"]:
+        print("\nOK: every cut starts and ends on a clean sentence/word boundary"
+              if not report["violations"] else "\nOK")
+    else:
+        print("\nVIOLATIONS")
+        for v in report["violations"]:
+            print(f"  - {v}")
+    return 0 if report["ok"] else 1
+
+
 def cmd_cuts(args) -> int:
     wd = work_dir(Path(args.video).resolve())
     path = wd / "cuts.json"
@@ -137,6 +170,11 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("cuts", help="print the last cut list for a video")
     c.add_argument("video")
     c.set_defaults(func=cmd_cuts)
+
+    v = sub.add_parser("verify", help="audit the cut list against transcript timings")
+    v.add_argument("video")
+    v.add_argument("--work", help="read this work dir instead of work/<slug>")
+    v.set_defaults(func=cmd_verify)
 
     s = sub.add_parser("serve", help="run the local API and demo UI")
     s.add_argument("--host", default="127.0.0.1")

@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .. import __version__
 from ..config import DATA, MOODS, Settings, WEB_DIR
 from ..director import detect_provider
-from .jobs import JobManager
+from .jobs import TERMINAL, JobManager
 
 ALLOWED_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
 ALLOWED_PROVIDERS = {"auto", "pollinations", "gemini", "groq", "openai", "ollama",
@@ -205,7 +205,7 @@ def delete_job(job_id: str) -> dict:
     job = manager.get(job_id)
     if job is None:
         raise HTTPException(404, "no such job")
-    if job.status not in ("done", "error"):
+    if job.status not in TERMINAL:
         raise HTTPException(409, "job is still running")
     for path in (job.output, job.thumb):
         if path:
@@ -215,8 +215,17 @@ def delete_job(job_id: str) -> dict:
     return {"deleted": job_id}
 
 
+class _NoCacheStatic(StaticFiles):
+    """Small local assets: always revalidate so an update is not served stale."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["cache-control"] = "no-cache"
+        return response
+
+
 # static demo UI last, so /api and /docs win
-app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+app.mount("/", _NoCacheStatic(directory=str(WEB_DIR), html=True), name="web")
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000, reload: bool = False) -> None:

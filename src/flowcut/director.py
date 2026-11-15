@@ -25,6 +25,9 @@ from .config import MOODS
 from .timeline import FRAGMENT_STARTS
 
 GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+# overridable so the keyed path can be exercised against a local stub in tests
+def _gemini_base() -> str:
+    return os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com")
 GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 OPENAI_MODELS = ["gpt-4o-mini"]
 # keyless fallback: free anonymous tier, 1 request / 45 s / IP, gpt-oss-20b
@@ -242,7 +245,7 @@ def _call_gemini(system: str, user: str, settings) -> tuple[str, str]:
     }
     last = "no model tried"
     for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        url = f"{_gemini_base().rstrip('/')}/v1beta/models/{model}:generateContent"
         try:
             data = _post(url, headers={"x-goog-api-key": key}, payload=payload)
         except LLMError as exc:

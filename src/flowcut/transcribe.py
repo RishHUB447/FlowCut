@@ -25,8 +25,14 @@ def _clean(word: str) -> str:
 
 
 def build_sentences(words: list[dict], *, max_sentence: float = 14.0,
-                    gap_split: float = 0.9) -> list[dict]:
-    """Group words into sentences using punctuation, pauses and a length cap."""
+                    gap_split: float = 0.9, soft_gap: float = 1.4) -> list[dict]:
+    """Group words into sentences using punctuation, pauses and a length cap.
+
+    A split is *soft* when no full stop caused it and the pause was short: the
+    speaker merely took a breath, so the next unit continues the same thought and
+    the director is not allowed to start a cut there. A long silence is a real
+    thought break and stays hard.
+    """
     sentences: list[dict] = []
     current: list[dict] = []
     start_idx = 0
@@ -55,7 +61,7 @@ def build_sentences(words: list[dict], *, max_sentence: float = 14.0,
                         "soft_start": pending_soft,
                     }
                 )
-            pending_soft = not ends and nxt is not None
+            pending_soft = (not ends) and nxt is not None and gap < soft_gap
             current = []
     # give every sentence a trailing breath of silence, without eating the next one
     raw_ends = [s["end"] for s in sentences]
@@ -168,7 +174,7 @@ def transcribe(wav: str | Path, out_json: str | Path, settings) -> dict:
     # "sentences": 2 - the soft-start flag changed the persisted schema, so older
     # transcripts must not be reused (audio/face caches are unaffected)
     signature = {"stage": "transcript", "model": settings.whisper_model,
-                 "max_seconds": settings.max_seconds, "sentences": 2}
+                 "max_seconds": settings.max_seconds, "sentences": 3}
     if cache.fresh(out_json, **signature) and not settings.should_rerun("transcript"):
         return json.loads(out_json.read_text(encoding="utf-8"))
 

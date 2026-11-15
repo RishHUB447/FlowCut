@@ -6,6 +6,9 @@ models/
 tools/
 .env
 
+# bring your own footage (a demo clip lives here locally only)
+samples/*.mp4
+
 # python
 __pycache__/
 *.pyc
